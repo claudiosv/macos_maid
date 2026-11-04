@@ -93,13 +93,14 @@ stage_brew() {
 
   step "Cleaning Homebrew cache..."
   run_cmd --show brew tap --repair
-  run_cmd --show brew doctor
   run_cmd brew cleanup --scrub --prune=all
   run_cmd --show brew services cleanup
 
   local bcache
   bcache="$(brew --cache 2>/dev/null || true)"
   if [[ -n "$bcache" ]]; then safe_rm "$bcache"; fi
+
+  run_cmd --show brew doctor
 
   step "Done brewing..."
 }

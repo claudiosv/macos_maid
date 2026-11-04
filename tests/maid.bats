@@ -126,3 +126,11 @@ maid() { bash "$ROOT/maid.sh" "$@" 3>&-; }
   [ "$status" -eq 0 ]
   grep -q '^brew services cleanup$' "$CALLS"
 }
+
+@test "gem update skips default gems and installs to the user dir" {
+  printf '#!/usr/bin/env bash\necho "gem $*" >>"$(dirname "$0")/calls"\ncase "$1" in list) printf "rdoc (default: 7.0.4)\\nbashly (1.0.0)\\n";; outdated) printf "rdoc (7.0.4 < 8.1.0)\\nbashly (1.0.0 < 1.1.0)\\n";; esac\n' >"$STUB/gem"
+  for t in awk; do ln -s "$(command -v $t)" "$STUB/$t"; done
+  run maid
+  [ "$status" -eq 0 ]
+  grep -q '^gem update --user-install bashly$' "$CALLS"
+}

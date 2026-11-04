@@ -20,6 +20,7 @@ stage_shell_tools() {
       dry "Would update zimfw"
     else
       zsh -i -c "zimfw upgrade" | grep -v "Already up to date" || true
+      zsh -i -c "zimfw install" | grep -v "Already up to date" || true
       zsh -i -c "zimfw update" | grep -v "Already up to date" || true
     fi
   fi
@@ -119,9 +120,25 @@ stage_language_packages() {
 
   suggest_binstall
 
+  # gup (nao1215/gup) updates binaries installed with `go install`
+  if require_cmd gup; then
+    step "Updating Go binaries..."
+    run_cmd --show gup update
+  fi
+
   if require_cmd gem; then
     step "Updating Ruby gems..."
-    run_cmd --show gem update
+    # Default gems (rdoc, reline, ...) belong to the Homebrew Ruby formula and are not writable: leave them to `brew upgrade`
+    local -a gem_defaults=() gem_stale=() gem_todo=()
+    local g
+    mapfile -t gem_defaults < <(gem list --local 2>/dev/null | awk '/\(default: [^,)]*\)$/ {print $1}' || true)
+    mapfile -t gem_stale < <(gem outdated 2>/dev/null | awk '{print $1}' || true)
+    for g in "${gem_stale[@]}"; do
+      [[ -n $g && " ${gem_defaults[*]} " != *" $g "* ]] && gem_todo+=("$g")
+    done
+    if ((${#gem_todo[@]} > 0)); then
+      run_cmd --show gem update --user-install "${gem_todo[@]}"
+    fi
   fi
 
   if require_cmd uv; then
