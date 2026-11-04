@@ -7,8 +7,8 @@ setup() {
   CALLS="$STUB/calls"
   mkdir -p "$STUB" "$BATS_TEST_TMPDIR/home"
   ln -s "$BASH" "$STUB/bash"
-  for c in sudo softwareupdate brew killall defaults qlmanage atsutil tmutil \
-    dscacheutil rm zsh osascript gem pnpm uv python3 go docker podman rustup cargo cargo-install-update mamba tlmgr sleep; do
+  for c in sudo xcodebuild softwareupdate brew killall defaults qlmanage atsutil tmutil \
+    dscacheutil rm zsh osascript gem pnpm uv python3 go docker podman rustup cargo cargo-install-update gup mamba tlmgr sleep; do
     cat >"$STUB/$c" <<'STUB_EOF'
 #!/usr/bin/env bash
 echo "$(basename "$0") $*" >>"$(dirname "$0")/calls"
@@ -79,6 +79,12 @@ maid() { bash "$ROOT/maid.sh" "$@" 3>&-; }
   grep -q '^cargo install-update -a' "$CALLS"
 }
 
+@test "go binaries are updated with gup" {
+  run maid
+  [ "$status" -eq 0 ]
+  grep -q '^gup update' "$CALLS"
+}
+
 @test "cargo binstall upgrades outdated binaries" {
   ln -s "$STUB/go" "$STUB/cargo-binstall"
   printf '#!/usr/bin/env bash\necho "cargo $*" >>"$(dirname "$0")/calls"\n[[ "$*" == *-l* ]] && printf "Package Installed Latest Needs update\\nripgrep v1 v2 Yes\\nfd v3 v3 No\\n"\nexit 0\n' >"$STUB/cargo"
@@ -101,4 +107,22 @@ maid() { bash "$ROOT/maid.sh" "$@" 3>&-; }
   [[ "$output" == *"cargo uninstall ripgrep && cargo binstall --no-confirm ripgrep"* ]]
   [[ "$output" != *"uninstall fd"* ]]
   [[ "$output" != *"gitty"* ]]
+}
+
+@test "outdated Xcode is upgraded with xcodes" {
+  printf '#!/usr/bin/env bash\necho "xcodes $*" >>"$(dirname "$0")/calls"\ncase "$1" in installed) echo "26.0 (Selected)";; list) printf "26.0 (26A1) (Installed)\\n26.1 (26B1)\\n26.2 Beta (26C1)\\n";; esac\n' >"$STUB/xcodes"
+  chmod +x "$STUB/xcodes"
+  for t in grep tail; do ln -s "$(command -v $t)" "$STUB/$t"; done
+  run maid
+  [ "$status" -eq 0 ]
+  grep -q '^xcodes install --latest --select --experimental-unxip --empty-trash$' "$CALLS"
+  grep -q '^sudo xcodes select 26.1$' "$CALLS"
+  grep -q '^sudo xcodebuild -license accept$' "$CALLS"
+  grep -q '^xcodebuild -runFirstLaunch$' "$CALLS"
+}
+
+@test "orphaned brew services are cleaned up" {
+  run maid
+  [ "$status" -eq 0 ]
+  grep -q '^brew services cleanup$' "$CALLS"
 }

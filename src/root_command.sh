@@ -38,6 +38,7 @@ setup_logging
 bytes_free_before="$(free_bytes)"
 
 stage_macos_updates
+stage_xcode
 stage_brew
 stage_shell_tools
 stage_tex

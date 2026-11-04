@@ -23,6 +23,34 @@ stage_macos_updates() {
   fi
 }
 
+# Xcode (only if xcodes is present and some Xcode is installed): install the latest release when it is not installed.
+stage_xcode() {
+  require_cmd xcodes || return 0
+  xcodes installed 2>/dev/null | grep -q . || return 0
+  step "Checking Xcode version..."
+  local latest
+  # Skip betas, release candidates and GM seeds, as `xcodes install --latest` does
+  latest="$(xcodes list 2>/dev/null | grep -vE 'Beta|Release Candidate|GM' | grep -E '^[0-9]' | tail -n 1 || true)"
+  verbose "Latest Xcode: $latest"
+  [[ -n $latest ]] || return 0
+  local version="${latest%% *}"
+  if [[ $latest != *"(Installed)"* ]]; then
+    if ! "$DO_UPDATES"; then
+      step "A newer Xcode is available: %s" "$latest"
+      step "DO_UPDATES is false. Skipping install..."
+      return 0
+    fi
+    step "Installing Xcode %s..." "$version"
+    run_cmd --show xcodes install --latest --select --experimental-unxip --empty-trash
+  else
+    step "Xcode is already up to date."
+  fi
+  "$DO_UPDATES" || return 0
+  run_cmd --show sudo xcodes select "$version"
+  run_cmd --show sudo xcodebuild -license accept
+  run_cmd --show xcodebuild -runFirstLaunch
+}
+
 # upgrade_filtered kind(formula|cask) exclude...: upgrade outdated packages except the excluded ones.
 upgrade_filtered() {
   local kind="$1"
@@ -67,6 +95,7 @@ stage_brew() {
   run_cmd --show brew tap --repair
   run_cmd --show brew doctor
   run_cmd brew cleanup --scrub --prune=all
+  run_cmd --show brew services cleanup
 
   local bcache
   bcache="$(brew --cache 2>/dev/null || true)"

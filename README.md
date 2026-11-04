@@ -50,6 +50,7 @@ macOS, bash 4.2 or newer (the stock `/bin/bash` is too old, so install a newer o
 | `tlmgr` | TeX Live updates |
 | `mamba` | base environment update, `--mamba` for the rest |
 | `pnpm`, `gem`, `uv`, `python3`, `go` | language package updates and cache cleaning |
+| `gup` ([gup](https://github.com/nao1215/gup)) | update of `go install`ed binaries |
 | `rustup` | Rust toolchain update |
 | `cargo-install-update` ([cargo-update](https://crates.io/crates/cargo-update)) | update of `cargo install`ed binaries; with `cargo-binstall` present, outdated ones are upgraded through it, and crates still installed by plain `cargo install` are listed with a `cargo uninstall X && cargo binstall X` command (needs `jq`) |
 | `cargo-cache` | cargo cache cleaning |
@@ -88,12 +89,12 @@ Run `maid.sh --dry-run --verbose` first. Dry-run prints what would be executed o
 
 Stages run in this order:
 
-1. **macOS updates:** triggers the background update daemon, lists updates and installs them unless `--no-updates`.
-2. **Homebrew:** `brew update`, upgrades formulae and casks (greedy), `brew tap --repair`, `brew doctor`, `brew cleanup --scrub --prune=all`, then removes the download cache. Packages in `EXCLUDE_FORMULAE` / `EXCLUDE_CASKS` are skipped.
+1. **macOS updates:** triggers the background update daemon, lists updates and installs them unless `--no-updates`. If `xcodes` is present and an Xcode is installed, a newer release (no betas) is installed with `xcodes install --latest --select --experimental-unxip --empty-trash`, then runs `sudo xcodes select`, `sudo xcodebuild -license accept` and `xcodebuild -runFirstLaunch`, unless `--no-updates`.
+2. **Homebrew:** `brew update`, upgrades formulae and casks (greedy), `brew tap --repair`, `brew doctor`, `brew cleanup --scrub --prune=all`, `brew services cleanup`, then removes the download cache. Packages in `EXCLUDE_FORMULAE` / `EXCLUDE_CASKS` are skipped.
 3. **Shell tools:** removes the quarantine flag from Codex's computer-use helper and upgrades Zim.
 4. **TeX Live:** `tlmgr update` for the system and user trees, then `texhash`.
 5. **Mamba:** updates `base`, optionally all environments (`--mamba`, minus `MAMBA_SKIP_ENVS`), then cleans its caches.
-6. **Language packages:** updates pnpm, Rust toolchains, cargo binaries, gems, uv tools and Python, then purges the pip, cargo, Go module and gem caches.
+6. **Language packages:** updates pnpm, Rust toolchains, cargo binaries, Go binaries, gems, uv tools and Python, then purges the pip, cargo, Go module and gem caches.
 7. **Purge:** empties the Trash, clears system and user logs, QuickLook and font caches, and thins Time Machine local snapshots.
 8. **Dev cleanup:** prunes Docker and Podman and clears Xcode DerivedData, Archives and simulator caches.
 9. **Browsers:** with `--chrome`, clears Chrome (all profiles) and Safari. With `--electron`, clears caches of every Electron/Chromium app found in Application Support. Running apps are quit first and relaunched afterwards.
