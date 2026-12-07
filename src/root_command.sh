@@ -10,7 +10,8 @@ VERBOSE=false
 LOG_OUTPUT=false
 
 EXCLUDE_FORMULAE=()
-EXCLUDE_CASKS=(font-comic-neue font-open-sans font-roboto)
+# karabiner-elements updates itself; `brew upgrade` fails on its removed driver uninstall script
+EXCLUDE_CASKS=(font-comic-neue font-open-sans font-roboto karabiner-elements)
 MAMBA_SKIP_ENVS=()
 
 LOG_DIR="${HOME}/Library/Logs/MacCleanup"
