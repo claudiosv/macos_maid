@@ -26,7 +26,7 @@ stage_macos_updates() {
 # Xcode (only if xcodes is present and some Xcode is installed): install the latest release when it is not installed.
 stage_xcode() {
   require_cmd xcodes || return 0
-  xcodes installed 2>/dev/null | grep -q . || return 0
+  grep -q . < <(xcodes installed 2>/dev/null) || return 0
   step "Checking Xcode version..."
   local latest
   # Skip betas, release candidates and GM seeds, as `xcodes install --latest` does

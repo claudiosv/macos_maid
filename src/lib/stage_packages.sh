@@ -123,10 +123,12 @@ stage_language_packages() {
   # gup (nao1215/gup) updates binaries installed with `go install`
   if require_cmd gup; then
     step "Updating Go binaries..."
-    run_cmd --show gup update
+    # rmapi is built from a local clone; its go.mod has `replace` directives that break `go install`
+    run_cmd --show gup update --exclude rmapi
   fi
 
-  if require_cmd gem; then
+  # Skip macOS system Ruby (/usr/bin/gem): it is frozen at 2.6 and current gems no longer support it
+  if require_cmd gem && [[ "$(command -v gem)" != /usr/bin/* ]]; then
     step "Updating Ruby gems..."
     # Default gems (rdoc, reline, ...) belong to the Homebrew Ruby formula and are not writable: leave them to `brew upgrade`
     local -a gem_defaults=() gem_stale=() gem_todo=()
