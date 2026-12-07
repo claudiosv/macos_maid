@@ -98,7 +98,11 @@ update_rbenv_ruby() {
   local latest current
   latest=$(rbenv install --list 2>/dev/null | awk '/^[0-9]+\.[0-9]+\.[0-9]+$/' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 || true)
   current=$(rbenv global 2>/dev/null || true)
-  [[ -n $latest && $latest != "$current" ]] || return 0
+  [[ -n $latest ]] || return 0
+  if [[ $latest == "$current" ]]; then
+    step "Ruby %s (rbenv global) is the latest stable" "$current"
+    return 0
+  fi
 
   step "Installing Ruby %s via rbenv (global: %s)..." "$latest" "${current:-none}"
   run_cmd --show rbenv install --skip-existing "$latest"
