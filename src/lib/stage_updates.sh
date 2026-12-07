@@ -51,6 +51,18 @@ stage_xcode() {
   run_cmd --show xcodebuild -runFirstLaunch
 }
 
+# upgrade_chrome_and_restart: upgrade the google-chrome cask, then restart Chrome if it was running.
+upgrade_chrome_and_restart() {
+  local was_running=false
+  pgrep -xi "Google Chrome" >/dev/null && was_running=true
+  step "Upgrading: google-chrome"
+  run_cmd --show brew upgrade --cask --greedy --no-ask google-chrome || true
+  if "$was_running"; then
+    quit_app "Google Chrome" true || true
+    relaunch_app "Google Chrome" "/Applications/Google Chrome.app"
+  fi
+}
+
 # upgrade_filtered kind(formula|cask) exclude...: upgrade outdated packages except the excluded ones.
 upgrade_filtered() {
   local kind="$1"
@@ -72,10 +84,21 @@ upgrade_filtered() {
     if [[ " ${exclude[*]} " != *" ${pkg} "* ]]; then todo+=("$pkg"); fi
   done
 
+  local chrome_done=false
+  if [[ "$kind" == "cask" && " ${todo[*]} " == *" google-chrome "* ]]; then
+    chrome_done=true
+    upgrade_chrome_and_restart
+    local -a rest=()
+    for pkg in "${todo[@]}"; do
+      [[ "$pkg" == "google-chrome" ]] || rest+=("$pkg")
+    done
+    todo=("${rest[@]}")
+  fi
+
   if ((${#todo[@]} > 0)); then
     step "Upgrading: %s" "${todo[*]}"
     run_cmd --show brew upgrade "${flags[@]}" --no-ask "${todo[@]}" || true
-  else
+  elif ! "$chrome_done"; then
     step "No %ss to upgrade" "$kind"
   fi
 }
