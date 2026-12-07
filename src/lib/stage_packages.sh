@@ -90,6 +90,62 @@ suggest_binstall() {
   for crate in "${todo[@]}"; do printf '  cargo uninstall %s && cargo binstall --no-confirm %s\n' "$crate" "$crate"; done
 }
 
+# update_rbenv_ruby: install the newest stable CRuby via rbenv, carry over the previous global's gems, make it global,
+# then uninstall the previous global.
+# Runs after stage_brew, so ruby-build's version list is current.
+update_rbenv_ruby() {
+  require_cmd rbenv || return 0
+  local latest current
+  latest=$(rbenv install --list 2>/dev/null | awk '/^[0-9]+\.[0-9]+\.[0-9]+$/' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 || true)
+  current=$(rbenv global 2>/dev/null || true)
+  [[ -n $latest && $latest != "$current" ]] || return 0
+
+  step "Installing Ruby %s via rbenv (global: %s)..." "$latest" "${current:-none}"
+  run_cmd --show rbenv install --skip-existing "$latest"
+  if ! "$DRY_RUN" && ! rbenv prefix "$latest" >/dev/null 2>&1; then
+    step "Ruby %s failed to install; keeping %s as global" "$latest" "${current:-none}"
+    return 0
+  fi
+
+  # Gems are per-version: reinstall the previous global's gems that the new Ruby does not already ship
+  local migrate=false
+  if [[ -n $current && $current != system ]] && rbenv prefix "$current" >/dev/null 2>&1; then
+    migrate=true
+    local -a gems=()
+    mapfile -t gems < <(rbenv_missing_gems "$current" "$latest")
+    if ((${#gems[@]} > 0)); then
+      step "Reinstalling %d gems from Ruby %s..." "${#gems[@]}" "$current"
+      run_cmd --show env RBENV_VERSION="$latest" rbenv exec gem install --no-document "${gems[@]}"
+    fi
+  fi
+
+  run_cmd --show rbenv global "$latest"
+  run_cmd rbenv rehash
+
+  # Remove the previous global only once every one of its gems exists under the new Ruby
+  if "$migrate"; then
+    local -a left=()
+    "$DRY_RUN" || mapfile -t left < <(rbenv_missing_gems "$current" "$latest")
+    if ((${#left[@]} > 0)); then
+      step "Keeping Ruby %s: gems not migrated: %s" "$current" "${left[*]}"
+    else
+      step "Uninstalling Ruby %s..." "$current"
+      run_cmd --show rbenv uninstall --force "$current"
+    fi
+  fi
+}
+
+# rbenv_missing_gems from to: print gems installed under Ruby `from` that are absent under Ruby `to`.
+rbenv_missing_gems() {
+  local -a from_gems=() to_gems=()
+  local g
+  mapfile -t from_gems < <(RBENV_VERSION="$1" rbenv exec gem list --local --no-versions 2>/dev/null || true)
+  mapfile -t to_gems < <(RBENV_VERSION="$2" rbenv exec gem list --local --no-versions 2>/dev/null || true)
+  for g in "${from_gems[@]}"; do
+    if [[ -n $g && " ${to_gems[*]} " != *" $g "* ]]; then printf '%s\n' "$g"; fi
+  done
+}
+
 stage_language_packages() {
   if require_cmd pnpm; then
     step "Updating global pnpm packages & clearing cache..."
@@ -127,6 +183,8 @@ stage_language_packages() {
     run_cmd --show gup update --exclude rmapi
   fi
 
+  update_rbenv_ruby
+
   # Skip macOS system Ruby (/usr/bin/gem): it is frozen at 2.6 and current gems no longer support it
   if require_cmd gem && [[ "$(command -v gem)" != /usr/bin/* ]]; then
     step "Updating Ruby gems..."
@@ -139,7 +197,10 @@ stage_language_packages() {
       [[ -n $g && " ${gem_defaults[*]} " != *" $g "* ]] && gem_todo+=("$g")
     done
     if ((${#gem_todo[@]} > 0)); then
-      run_cmd --show gem update --user-install "${gem_todo[@]}"
+      # rbenv/Homebrew gem dirs are writable; --user-install would put gems (and their executables) off PATH
+      local -a gem_args=(update)
+      [[ -w "$(gem env gemdir 2>/dev/null)" ]] || gem_args+=(--user-install)
+      run_cmd --show gem "${gem_args[@]}" "${gem_todo[@]}"
     fi
   fi
 
