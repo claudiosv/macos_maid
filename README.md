@@ -94,7 +94,7 @@ Stages run in this order:
 3. **Shell tools:** removes the quarantine flag from Codex's computer-use helper and upgrades Zim.
 4. **TeX Live:** `tlmgr update` for the system and user trees, then `texhash`.
 5. **Mamba:** updates `base`, optionally all environments (`--mamba`, minus `MAMBA_SKIP_ENVS`), then cleans its caches.
-6. **Language packages:** updates pnpm, Rust toolchains, cargo binaries, Go binaries, gems (default gems left to Homebrew, updated with `--user-install`), uv tools and Python, then purges the pip, cargo, Go module and gem caches.
+6. **Language packages:** updates pnpm, Rust toolchains, cargo binaries, Go binaries, gems (RubyGems itself via `gem update --system` on rbenv Rubies; default gems left to Homebrew, updated with `--user-install`), uv tools and Python, then purges the pip, cargo, Go module and gem caches.
 7. **Purge:** empties the Trash, clears system and user logs, QuickLook and font caches, and thins Time Machine local snapshots.
 8. **Dev cleanup:** prunes Docker and Podman and clears Xcode DerivedData, Archives and simulator caches.
 9. **Browsers:** with `--chrome`, clears Chrome (all profiles) and Safari. With `--electron`, clears caches of every Electron/Chromium app found in Application Support. Running apps are quit first and relaunched afterwards.

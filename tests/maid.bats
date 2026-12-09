@@ -134,3 +134,14 @@ maid() { bash "$ROOT/maid.sh" "$@" 3>&-; }
   [ "$status" -eq 0 ]
   grep -q '^gem update --user-install bashly$' "$CALLS"
 }
+
+@test "rbenv Ruby gets RubyGems updated and shims rehashed" {
+  printf '#!/usr/bin/env bash\necho "gem $*" >>"$(dirname "$0")/calls"\ncase "$1" in --version) echo 4.0.20;; search) echo "rubygems-update (4.1.1)";; esac\n' >"$STUB/gem"
+  printf '#!/usr/bin/env bash\necho "rbenv $*" >>"$(dirname "$0")/calls"\ncase "$1" in version-name|global) echo 4.0.0;; install) echo 4.0.0;; esac\n' >"$STUB/rbenv"
+  chmod +x "$STUB/rbenv"
+  for t in awk sort tail; do ln -s "$(command -v $t)" "$STUB/$t"; done
+  run maid
+  [ "$status" -eq 0 ]
+  grep -q '^gem update --system 4.1.1 --no-document$' "$CALLS"
+  grep -q '^rbenv rehash$' "$CALLS"
+}

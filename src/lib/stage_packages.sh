@@ -192,6 +192,18 @@ stage_language_packages() {
   # Skip macOS system Ruby (/usr/bin/gem): it is frozen at 2.6 and current gems no longer support it
   if require_cmd gem && [[ "$(command -v gem)" != /usr/bin/* ]]; then
     step "Updating Ruby gems..."
+    # RubyGems itself: only for rbenv Rubies; Homebrew's Ruby gets its RubyGems from `brew upgrade`
+    local rbenv_ruby=false
+    if require_cmd rbenv && [[ "$(rbenv version-name 2>/dev/null || true)" != system ]]; then rbenv_ruby=true; fi
+    if "$rbenv_ruby"; then
+      local rg_have rg_latest
+      rg_have=$(gem --version 2>/dev/null || true)
+      rg_latest=$(gem search --remote --exact rubygems-update 2>/dev/null | awk -F'[()]' '/^rubygems-update / {print $2}' || true)
+      if [[ -n $rg_latest && $rg_latest != "$rg_have" ]]; then
+        step "Updating RubyGems %s -> %s..." "${rg_have:-unknown}" "$rg_latest"
+        run_cmd --show gem update --system "$rg_latest" --no-document
+      fi
+    fi
     # Default gems (rdoc, reline, ...) belong to the Homebrew Ruby formula and are not writable: leave them to `brew upgrade`
     local -a gem_defaults=() gem_stale=() gem_todo=()
     local g
@@ -206,6 +218,8 @@ stage_language_packages() {
       [[ -w "$(gem env gemdir 2>/dev/null)" ]] || gem_args+=(--user-install)
       run_cmd --show gem "${gem_args[@]}" "${gem_todo[@]}"
     fi
+    # rbenv's gem hook usually rehashes, but make new executables' shims certain
+    if "$rbenv_ruby"; then run_cmd rbenv rehash; fi
   fi
 
   if require_cmd uv; then
